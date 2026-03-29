@@ -26,6 +26,14 @@ author = "agent"
 task = "workflow.run"
 args = "Telegram Casino Bot"
 
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "Login Casino Account (Run Once)"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "Casino Account Userbot"
+
 [[workflows.workflow]]
 name = "Telegram Casino Bot"
 author = "agent"
@@ -33,6 +41,28 @@ author = "agent"
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "cd bot && python3 bot.py"
+
+[workflows.workflow.metadata]
+outputType = "console"
+
+[[workflows.workflow]]
+name = "Login Casino Account (Run Once)"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "cd /home/runner/workspace && python3 bot/login.py"
+
+[workflows.workflow.metadata]
+outputType = "console"
+
+[[workflows.workflow]]
+name = "Casino Account Userbot"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "cd /home/runner/workspace && python3 bot/userbot.py"
 
 [workflows.workflow.metadata]
 outputType = "console"
