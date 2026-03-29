@@ -1,96 +1,86 @@
-# Workspace
+# CwalletCasino — Telegram PvP Casino Bot
 
 ## Overview
 
-pnpm workspace monorepo using TypeScript. Each package manages its own dependencies.
+A full Telegram PvP casino system with a web admin panel.
+
+## Components
+
+### 1. Telegram Bot (`bot/`)
+- **bot.py** — Main bot logic using `python-telegram-bot`
+- **database.py** — PostgreSQL database layer using psycopg2
+- **games.py** — Game configuration and winner determination logic
+
+**Bot username:** @CwalletCasinoBot  
+**Casino account:** @AdsRewardCasino  
+**Tip bot:** @cctip_bot  
+**Admin ID:** 2139807311
+
+**Workflow:** `Telegram Casino Bot` → `cd bot && python3 bot.py`
+
+### 2. Admin Panel (`artifacts/casino-admin/`)
+- React + Vite web app with dark casino theme
+- Dashboard with real-time stats
+- Bet management table with filtering
+- Settings editor (house fee, maintenance mode, etc.)
+- Admin action logs
+
+**Preview path:** `/casino-admin/`
+
+### 3. API Server (`artifacts/api-server/`)
+- Express 5 + TypeScript
+- Routes: `/api/bets`, `/api/stats`, `/api/settings`, `/api/logs`
+- Serves the admin panel's data
 
 ## Stack
 
-- **Monorepo tool**: pnpm workspaces
-- **Node.js version**: 24
-- **Package manager**: pnpm
-- **TypeScript version**: 5.9
-- **API framework**: Express 5
-- **Database**: PostgreSQL + Drizzle ORM
-- **Validation**: Zod (`zod/v4`), `drizzle-zod`
-- **API codegen**: Orval (from OpenAPI spec)
-- **Build**: esbuild (CJS bundle)
+- **Bot:** Python 3.11, python-telegram-bot, Telethon, psycopg2
+- **Admin Panel:** React + Vite, Tailwind CSS, wouter, React Query
+- **API:** Express 5 + TypeScript
+- **Database:** PostgreSQL + Drizzle ORM (for Node.js), psycopg2 (for Python)
+- **Monorepo:** pnpm workspaces
 
-## Structure
+## Database Tables
 
-```text
-artifacts-monorepo/
-├── artifacts/              # Deployable applications
-│   └── api-server/         # Express API server
-├── lib/                    # Shared libraries
-│   ├── api-spec/           # OpenAPI spec + Orval codegen config
-│   ├── api-client-react/   # Generated React Query hooks
-│   ├── api-zod/            # Generated Zod schemas from OpenAPI
-│   └── db/                 # Drizzle ORM schema + DB connection
-├── scripts/                # Utility scripts (single workspace package)
-│   └── src/                # Individual .ts scripts, run via `pnpm --filter @workspace/scripts run <script>`
-├── pnpm-workspace.yaml     # pnpm workspace (artifacts/*, lib/*, lib/integrations/*, scripts)
-├── tsconfig.base.json      # Shared TS options (composite, bundler resolution, es2022)
-├── tsconfig.json           # Root TS project references
-└── package.json            # Root package with hoisted devDeps
-```
+- `bets` — All casino bets with full history
+- `tip_verifications` — Pending/verified USDT tip records
+- `admin_logs` — Admin action history
+- `settings` — Configurable casino settings
 
-## TypeScript & Composite Projects
+## Bet Flow
 
-Every package extends `tsconfig.base.json` which sets `composite: true`. The root `tsconfig.json` lists all packages as project references. This means:
+1. User runs `/bet` → picks game + amount
+2. Bot shows tip command: `/tip [amount] usdt @AdsRewardCasino`
+3. User tips, forwards confirmation from @cctip_bot
+4. Bot detects the tip confirmation, marks bet pending, pins it in chat
+5. Acceptor clicks "Accept Bet" button, tips the same amount
+6. Bot confirms second payment → locks chat, rolls dice for both players
+7. Determines winner, sends payout instruction to admin (ID 2139807311)
+8. Unlocks chat, posts result
 
-- **Always typecheck from the root** — run `pnpm run typecheck` (which runs `tsc --build --emitDeclarationOnly`). This builds the full dependency graph so that cross-package imports resolve correctly. Running `tsc` inside a single package will fail if its dependencies haven't been built yet.
-- **`emitDeclarationOnly`** — we only emit `.d.ts` files during typecheck; actual JS bundling is handled by esbuild/tsx/vite...etc, not `tsc`.
-- **Project references** — when package A depends on package B, A's `tsconfig.json` must list B in its `references` array. `tsc --build` uses this to determine build order and skip up-to-date packages.
+## Games
 
-## Root Scripts
+- 🎲 Dice — highest roll wins (1-6)
+- ⚽ Football — highest score wins (1-5)
+- 🎰 Slot Machine — highest value wins (1-64)
+- 🎯 Darts — highest score wins (1-6)
+- 🏀 Basketball — highest score wins (1-5)
+- 🎳 Bowling — highest pins wins (1-6)
 
-- `pnpm run build` — runs `typecheck` first, then recursively runs `build` in all packages that define it
-- `pnpm run typecheck` — runs `tsc --build --emitDeclarationOnly` using project references
+## Settings (Configurable via Admin Panel)
 
-## Packages
+- `house_fee_percent` — default 5.5%
+- `min_bet` — default 0.02 USDT
+- `casino_account` — @AdsRewardCasino
+- `tip_bot` — @cctip_bot
+- `bot_username` — @CwalletCasinoBot
+- `maintenance_mode` — true/false
 
-### `artifacts/api-server` (`@workspace/api-server`)
+## Environment Variables Required
 
-Express 5 API server. Routes live in `src/routes/` and use `@workspace/api-zod` for request and response validation and `@workspace/db` for persistence.
-
-- Entry: `src/index.ts` — reads `PORT`, starts Express
-- App setup: `src/app.ts` — mounts CORS, JSON/urlencoded parsing, routes at `/api`
-- Routes: `src/routes/index.ts` mounts sub-routers; `src/routes/health.ts` exposes `GET /health` (full path: `/api/health`)
-- Depends on: `@workspace/db`, `@workspace/api-zod`
-- `pnpm --filter @workspace/api-server run dev` — run the dev server
-- `pnpm --filter @workspace/api-server run build` — production esbuild bundle (`dist/index.cjs`)
-- Build bundles an allowlist of deps (express, cors, pg, drizzle-orm, zod, etc.) and externalizes the rest
-
-### `lib/db` (`@workspace/db`)
-
-Database layer using Drizzle ORM with PostgreSQL. Exports a Drizzle client instance and schema models.
-
-- `src/index.ts` — creates a `Pool` + Drizzle instance, exports schema
-- `src/schema/index.ts` — barrel re-export of all models
-- `src/schema/<modelname>.ts` — table definitions with `drizzle-zod` insert schemas (no models definitions exist right now)
-- `drizzle.config.ts` — Drizzle Kit config (requires `DATABASE_URL`, automatically provided by Replit)
-- Exports: `.` (pool, db, schema), `./schema` (schema only)
-
-Production migrations are handled by Replit when publishing. In development, we just use `pnpm --filter @workspace/db run push`, and we fallback to `pnpm --filter @workspace/db run push-force`.
-
-### `lib/api-spec` (`@workspace/api-spec`)
-
-Owns the OpenAPI 3.1 spec (`openapi.yaml`) and the Orval config (`orval.config.ts`). Running codegen produces output into two sibling packages:
-
-1. `lib/api-client-react/src/generated/` — React Query hooks + fetch client
-2. `lib/api-zod/src/generated/` — Zod schemas
-
-Run codegen: `pnpm --filter @workspace/api-spec run codegen`
-
-### `lib/api-zod` (`@workspace/api-zod`)
-
-Generated Zod schemas from the OpenAPI spec (e.g. `HealthCheckResponse`). Used by `api-server` for response validation.
-
-### `lib/api-client-react` (`@workspace/api-client-react`)
-
-Generated React Query hooks and fetch client from the OpenAPI spec (e.g. `useHealthCheck`, `healthCheck`).
-
-### `scripts` (`@workspace/scripts`)
-
-Utility scripts package. Each script is a `.ts` file in `src/` with a corresponding npm script in `package.json`. Run scripts via `pnpm --filter @workspace/scripts run <script>`. Scripts can import any workspace package (e.g., `@workspace/db`) by adding it as a dependency in `scripts/package.json`.
+- `BOT_TOKEN` — Telegram bot token from @BotFather
+- `TELEGRAM_API_ID` — From https://my.telegram.org
+- `TELEGRAM_API_HASH` — From https://my.telegram.org
+- `TELEGRAM_PHONE` — Phone number for @AdsRewardCasino account
+- `DATABASE_URL` — PostgreSQL connection string (auto-provisioned)
+- `SESSION_SECRET` — Session secret

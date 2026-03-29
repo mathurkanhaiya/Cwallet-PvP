@@ -1,22 +1,28 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: CwalletCasino Admin API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: bets
+    description: Bet management
+  - name: stats
+    description: Casino statistics
+  - name: settings
+    description: Casino settings
+  - name: logs
+    description: Admin logs
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +30,169 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /bets:
+    get:
+      operationId: listBets
+      tags: [bets]
+      summary: List all bets
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: number
+        - name: offset
+          in: query
+          schema:
+            type: number
+      responses:
+        "200":
+          description: List of bets
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BetListResponse"
+
+  /bets/{betId}:
+    get:
+      operationId: getBet
+      tags: [bets]
+      summary: Get bet details
+      parameters:
+        - name: betId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Bet details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Bet"
+        "404":
+          description: Bet not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: cancelBetAdmin
+      tags: [bets]
+      summary: Cancel a bet (admin)
+      parameters:
+        - name: betId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Cancelled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /bets/{betId}/forcewin:
+    post:
+      operationId: forceWin
+      tags: [bets]
+      summary: Force a bet winner (admin)
+      parameters:
+        - name: betId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ForceWinRequest"
+      responses:
+        "200":
+          description: Force win applied
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /stats:
+    get:
+      operationId: getStats
+      tags: [stats]
+      summary: Casino stats
+      responses:
+        "200":
+          description: Casino statistics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatsResponse"
+
+  /settings:
+    get:
+      operationId: listSettings
+      tags: [settings]
+      summary: List all settings
+      responses:
+        "200":
+          description: Settings list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SettingsListResponse"
+
+  /settings/{key}:
+    put:
+      operationId: updateSetting
+      tags: [settings]
+      summary: Update a setting
+      parameters:
+        - name: key
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateSettingRequest"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /logs:
+    get:
+      operationId: getAdminLogs
+      tags: [logs]
+      summary: Get admin logs
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: number
+      responses:
+        "200":
+          description: Admin logs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LogsResponse"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +203,190 @@ components:
       required:
         - status
 
+    Bet:
+      type: object
+      properties:
+        id:
+          type: number
+        bet_id:
+          type: string
+        creator_id:
+          type: number
+        creator_username:
+          type: string
+          nullable: true
+        acceptor_id:
+          type: number
+          nullable: true
+        acceptor_username:
+          type: string
+          nullable: true
+        amount:
+          type: string
+        game_type:
+          type: string
+        status:
+          type: string
+        chat_id:
+          type: number
+        creator_score:
+          type: number
+          nullable: true
+        acceptor_score:
+          type: number
+          nullable: true
+        winner_id:
+          type: number
+          nullable: true
+        winner_username:
+          type: string
+          nullable: true
+        payout_amount:
+          type: string
+          nullable: true
+        house_fee:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          nullable: true
+        accepted_at:
+          type: string
+          nullable: true
+        completed_at:
+          type: string
+          nullable: true
+      required:
+        - id
+        - bet_id
+        - creator_id
+        - amount
+        - game_type
+        - status
+        - chat_id
+
+    BetListResponse:
+      type: object
+      properties:
+        bets:
+          type: array
+          items:
+            $ref: "#/components/schemas/Bet"
+        total:
+          type: number
+      required:
+        - bets
+        - total
+
+    StatsResponse:
+      type: object
+      properties:
+        total_bets:
+          type: number
+        completed_bets:
+          type: number
+        pending_bets:
+          type: number
+        cancelled_bets:
+          type: number
+        total_volume:
+          type: string
+        total_fees:
+          type: string
+      required:
+        - total_bets
+        - completed_bets
+        - pending_bets
+        - cancelled_bets
+        - total_volume
+        - total_fees
+
+    Setting:
+      type: object
+      properties:
+        key:
+          type: string
+        value:
+          type: string
+        updated_at:
+          type: string
+          nullable: true
+      required:
+        - key
+        - value
+
+    SettingsListResponse:
+      type: object
+      properties:
+        settings:
+          type: array
+          items:
+            $ref: "#/components/schemas/Setting"
+      required:
+        - settings
+
+    UpdateSettingRequest:
+      type: object
+      properties:
+        value:
+          type: string
+      required:
+        - value
+
+    AdminLog:
+      type: object
+      properties:
+        id:
+          type: number
+        admin_id:
+          type: number
+        action:
+          type: string
+        details:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          nullable: true
+      required:
+        - id
+        - admin_id
+        - action
+
+    LogsResponse:
+      type: object
+      properties:
+        logs:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminLog"
+      required:
+        - logs
+
+    ForceWinRequest:
+      type: object
+      properties:
+        side:
+          type: string
+          enum: [creator, acceptor, tie]
+      required:
+        - side
+
+    SuccessResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+      required:
+        - success
+        - message
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error

@@ -1,0 +1,15 @@
+packages:
+  "date-fns": "For formatting dates nicely in tables and logs"
+  "clsx": "For merging conditional Tailwind classes"
+  "tailwind-merge": "For resolving Tailwind class conflicts"
+  "framer-motion": "For stunning entry animations and page transitions"
+
+images:
+  - path: "artifacts/casino-admin/public/images/casino-bg.png"
+    description: "Abstract luxury casino background, deep dark charcoal and black gradients with very subtle fine gold geometric lines, elegant, minimal, premium, dark mode"
+    aspect_ratio: "16:9"
+
+notes:
+  - "The API is available at /api via the shared workspace server."
+  - "React Query hooks are imported directly from @workspace/api-client-react."
+  - "No authentication is required as per implementation notes (admin ID is hardcoded backend-side for the panel)."
